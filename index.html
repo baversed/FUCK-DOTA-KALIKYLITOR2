@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Кузница рун: калькулятор</title>
+<meta name="claude:search" content="Калькулятор в стиле фэнтезийной MOBA-игры. Считает на светящихся рунных кнопках с искрами, тряской, звуками и критическими ударами. Тёмный камень, золото и лава.">
+<link href="https://fonts.googleapis.com/css2?family=Ruslan+Display&family=Alegreya+SC:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark;--gold:#e8c46a;--blood:#c8321e;--mana:#2f7fd8;--life:#4fa83d}
+*{box-sizing:inherit;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(circle at 50% 115%,#5a170b,#170d0c 55%,#07080a);color:#f3e6c4;font:700 20px 'Alegreya SC',serif;display:grid;place-items:center;overflow:hidden}
+canvas{position:fixed;inset:0;pointer-events:none}
+#fx{z-index:3}
+main{width:min(94vw,380px);padding:14px;border:3px solid #7a5c28;border-radius:6px;background:linear-gradient(160deg,#2b2b30,#121215);box-shadow:0 0 0 2px #000,0 0 50px #c8321e66,inset 0 0 30px #000;position:relative;z-index:1}
+h1{font:400 27px 'Ruslan Display',serif;text-align:center;color:var(--gold);text-shadow:0 0 14px #e8a02a}
+#scr{margin:10px 0;padding:8px 12px;text-align:right;background:#08090b;border:2px solid #4a3a1c;box-shadow:inset 0 0 22px #2f7fd844}
+#hist{min-height:24px;color:#8f8a7a;font-size:16px}
+#out{font-size:42px;overflow:hidden;white-space:nowrap;text-shadow:0 0 12px #6fb6ff}
+#msg{min-height:24px;text-align:center;color:#ff9a4a;font-size:17px}
+#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+button{height:min(58px,9vh);font:inherit;font-size:24px;color:#fff;cursor:pointer;border:2px solid #6b5a35;border-radius:5px;background:linear-gradient(#45434a,#1c1b20);box-shadow:0 4px 0 #000,inset 0 1px 0 #ffffff33;text-shadow:0 2px 2px #000}
+button:hover{filter:brightness(1.35);box-shadow:0 4px 0 #000,0 0 14px var(--gold)}
+button:active{transform:translateY(4px);box-shadow:0 0 24px #ffcf55}
+button:focus-visible{outline:3px solid #fff}
+.op{background:linear-gradient(var(--mana),#10294d)}
+.cl{background:linear-gradient(var(--blood),#4a0d06)}
+.eq{background:linear-gradient(var(--life),#153a10);grid-column:span 2}
+.shake{animation:s .45s}
+@keyframes s{20%{transform:translate(-9px,4px) rotate(-1deg)}40%{transform:translate(8px,-5px) rotate(1deg)}60%{transform:translate(-6px,-2px)}80%{transform:translate(4px,3px)}}
+.pop{position:fixed;z-index:4;pointer-events:none;font:400 36px 'Ruslan Display',serif;color:#ff4a2a;text-shadow:0 0 12px #000,0 0 20px #f80;animation:p 1.1s forwards;white-space:nowrap;transform:translateX(-50%)}
+@keyframes p{to{top:5%;opacity:0}}
+@media(prefers-reduced-motion:reduce){.shake,.pop{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<main>
+<h1>Кузница рун</h1>
+<div id="scr"><div id="hist"></div><div id="out">0</div></div>
+<div id="msg">Выбирай руну, герой</div>
+<div id="keys"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),out=$('out'),hist=$('hist'),msg=$('msg'),box=document.querySelector('main');
+let cur='0',acc=null,op=null,fresh=true,combo=0,parts=[],ac,last='';
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+['C','⌫','√','÷','7','8','9','×','4','5','6','−','1','2','3','+','x²','0','.','%','±','🔇','='].forEach(k=>{
+ const b=document.createElement('button');b.textContent=k;
+ b.className=k==='='?'eq':'C⌫'.includes(k)?'cl':['÷','×','−','+','√','x²','%','±'].includes(k)?'op':'';
+ b.onclick=()=>{if(k==='🔇'||k==='🔊'){mute=!mute;b.textContent=mute?'🔇':'🔊';return}const r=b.getBoundingClientRect();press(k,r.x+r.width/2,r.y+r.height/2)};
+ $('keys').append(b)});
+let mute=true;
+function tone(f,d=.1,t='square'){if(mute)return;ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function burst(x,y,n,h){if(calm)return;for(let i=0;i<n;i++){const a=Math.random()*7,v=1+Math.random()*6;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,h:h+Math.random()*25,g:.12})}}
+function pop(t){const e=document.createElement('div');e.className='pop';e.textContent=t;e.style.left='50%';e.style.top='30%';document.body.append(e);setTimeout(()=>e.remove(),1100)}
+const fmt=n=>String(parseFloat(n.toPrecision(12)));
+function fail(){cur='0';acc=op=null;fresh=true;hist.textContent='';msg.textContent='Так нельзя, манапул пуст!';pop('Промах!');tone(90,.4,'sawtooth')}
+function calc(){const a=acc,b=+cur;const r=op==='+'?a+b:op==='−'?a-b:op==='×'?a*b:a/b;if(!isFinite(r)){fail();return false}cur=fmt(r);return true}
+function press(k,x=innerWidth/2,y=innerHeight/2){
+ burst(x,y,18,'÷×−+'.includes(k)?200:35);tone(200+Math.random()*200);
+ if(/^\d$/.test(k)){cur=fresh||cur==='0'?k:(cur+k).slice(0,15);fresh=false}
+ else if(k==='.'){if(fresh){cur='0.';fresh=false}else if(!cur.includes('.'))cur+='.'}
+ else if(k==='C'){cur='0';acc=op=null;fresh=true;hist.textContent='';combo=0;msg.textContent='Кулдауны сброшены'}
+ else if(k==='⌫'){if(!fresh)cur=cur.slice(0,-1).replace(/^-?$/,'0')}
+ else if('÷×−+'.includes(k)){if(op&&fresh!==true&&!calc())return draw();acc=+cur;op=k;fresh=true;hist.textContent=fmt(acc)+' '+k}
+ else if(k==='='){if(!op)return;const h=fmt(acc)+' '+op+' '+fmt(+cur)+' =';if(!calc())return draw();hist.textContent=h;op=acc=null;fresh=true;ult(x,y)}
+ else{let v=+cur;v=k==='√'?Math.sqrt(v):k==='x²'?v*v:k==='±'?-v:(op&&'+−'.includes(op)?acc*v/100:v/100);if(!isFinite(v))return fail(),draw();cur=fmt(v);fresh=k==='±'&&!fresh?false:'u'}
+ draw()}
+function draw(){out.textContent=cur;out.style.fontSize=cur.length>11?'28px':'42px'}
+function ult(x,y){combo++;const crit=Math.random()<.25;msg.textContent='Серия: '+combo;
+ burst(x,y,crit?220:90,crit?0:45);burst(innerWidth/2,innerHeight/3,60,210);
+ box.classList.remove('shake');void box.offsetWidth;box.classList.add('shake');
+ pop(crit?'Крит! '+cur.slice(0,9):['Есть пробитие!','Затащил!','Мощно!','Изи катка!'][combo%4]);
+ [330,440,660,crit?990:550].forEach((f,i)=>setTimeout(()=>tone(f,.25,'sawtooth'),i*80))}
+addEventListener('keydown',e=>{const k={'/':'÷','*':'×','-':'−','+':'+',Enter:'=','=':'=',Backspace:'⌫',Escape:'C',',':'.'}[e.key]||(/^[\d.%]$/.test(e.key)&&e.key);if(k){e.preventDefault();press(k)}});
+const c=$('fx'),g=c.getContext('2d');
+function size(){c.width=innerWidth;c.height=innerHeight}size();addEventListener('resize',size);
+(function loop(){g.clearRect(0,0,c.width,c.height);g.globalCompositeOperation='lighter';
+ if(!calm&&Math.random()<.4)parts.push({x:Math.random()*c.width,y:c.height,vx:Math.random()-.5,vy:-1-Math.random()*2,l:1.6,h:15+Math.random()*30,g:0});
+ parts=parts.filter(p=>p.l>0);
+ for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.l-=p.g?.022:.006;g.fillStyle=`hsla(${p.h},100%,60%,${Math.min(p.l,1)})`;g.beginPath();g.arc(p.x,p.y,1+p.l*2,0,7);g.fill()}
+ requestAnimationFrame(loop)})();
+</script>
+</body>
+</html>
